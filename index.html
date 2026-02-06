@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zubi Atom Merge</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #1a1a1a; color: white; font-family: 'Arial', sans-serif; transition: background 0.3s; }
+        canvas { display: block; margin: 0 auto; background: #222; border: 4px solid #444; }
+        #ui { position: absolute; top: 10px; width: 100%; text-align: center; pointer-events: none; }
+        #controls { position: absolute; bottom: 20px; width: 100%; display: flex; justify-content: center; gap: 15px; }
+        button { pointer-events: auto; padding: 10px; font-size: 20px; cursor: pointer; border-radius: 10px; border: none; background: #444; color: white; }
+        .light-mode { background: #eee !important; color: #1a1a1a !important; }
+        .light-mode canvas { background: #ddd; border-color: #999; }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <h1>⚛️ Bank: <span id="atomCount">0</span></h1>
+        <h3>Next Drop: <span id="nextVal">1</span></h3>
+    </div>
+    <div id="controls">
+        <button onclick="useSwap()">🔄</button>
+        <button onclick="useHammer()">🔨</button>
+        <button onclick="toggleTheme()">🇬🇱</button>
+        <button onclick="useSpawn()">🕉️</button>
+    </div>
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const atomDisplay = document.getElementById('atomCount');
+        const nextDisplay = document.getElementById('nextVal');
+
+        canvas.width = 400;
+        canvas.height = 600;
+
+        let atoms = 0;
+        let blocks = [];
+        let nextValue = 1;
+        let isLightMode = false;
+        let hammerActive = false;
+
+        class Block {
+            constructor(x, val) {
+                this.x = x;
+                this.y = 50;
+                this.val = val;
+                this.radius = 20 + (val * 2);
+                this.vy = 5;
+                this.isStatic = false;
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = `hsl(${this.val * 40}, 70%, 50%)`;
+                ctx.fill();
+                ctx.fillStyle = "white";
+                ctx.textAlign = "center";
+                ctx.font = "bold 16px Arial";
+                ctx.fillText(this.val, this.x, this.y + 6);
+                ctx.closePath();
+            }
+        }
+
+        function update() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            blocks.forEach((b, index) => {
+                if (!b.isStatic) {
+                    b.y += b.vy;
+                    if (b.y + b.radius >= canvas.height) {
+                        b.y = canvas.height - b.radius;
+                        b.isStatic = true;
+                    }
+                    // Check collision with static blocks
+                    blocks.forEach((other, idx2) => {
+                        if (index !== idx2 && other.isStatic) {
+                            let dist = Math.hypot(b.x - other.x, b.y - other.y);
+                            if (dist < b.radius + other.radius) {
+                                if (b.val === other.val) {
+                                    // MERGE!
+                                    other.val++;
+                                    blocks.splice(index, 1);
+                                    atoms += 2;
+                                    updateUI();
+                                } else {
+                                    b.y = other.y - (b.radius + other.radius);
+                                    b.isStatic = true;
+                                }
+                            }
+                        }
+                    });
+                }
+                b.draw();
+            });
+            requestAnimationFrame(update);
+        }
+
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+
+            if (hammerActive) {
+                blocks = blocks.filter(b => Math.hypot(b.x - mouseX, b.y - (e.clientY - rect.top)) > 30);
+                hammerActive = false;
+                canvas.style.cursor = "default";
+                return;
+            }
+
+            let newBlock = new Block(mouseX, nextValue);
+            blocks.push(newBlock);
+            atoms += 1;
+            nextValue = Math.floor(Math.random() * 5) + 1;
+            updateUI();
+        });
+
+        function updateUI() {
+            atomDisplay.innerText = atoms;
+            nextDisplay.innerText = nextValue;
+        }
+
+        function useSwap() {
+            if (atoms >= 5) {
+                atoms -= 5;
+                nextValue = Math.floor(Math.random() * 9) + 1;
+                updateUI();
+            }
+        }
+
+        function useHammer() {
+            if (atoms >= 5) {
+                atoms -= 5;
+                hammerActive = true;
+                canvas.style.cursor = "crosshair";
+                updateUI();
+            }
+        }
+
+        function toggleTheme() {
+            isLightMode = !isLightMode;
+            document.body.classList.toggle('light-mode');
+        }
+
+        function useSpawn() {
+            if (atoms >= 5) {
+                atoms -= 5;
+                for(let i=0; i<30; i++) {
+                    setTimeout(() => {
+                        blocks.push(new Block(Math.random() * canvas.width, 1));
+                    }, i * 50);
+                }
+                updateUI();
+            }
+        }
+
+        update();
+    </script>
+</body>
+</html>
